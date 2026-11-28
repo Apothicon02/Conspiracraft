@@ -104,14 +104,15 @@ public class Renderer {
                     initialized = true;
                     drawStuff = false;
                 } else {
+                    stagingPos = 0;
                     boolean wasEmpty = updateQueue.isEmpty();
                     duplicateChunks.clear();
                     while (!updateQueue.isEmpty()) {
                         long chunkPos = updateQueue.pollFirst();
-                        updateChunk(stack, chunkPos);
-                        //updateSet.remove(chunkPos);
+                        if (!updateChunk(stack, chunkPos)) {updateQueue.add(chunkPos); break;}
+                        updateSet.remove(chunkPos);
                     }
-                    updateSet.clear();
+                    //updateSet.clear();
                     while (!uploadQueue.isEmpty()) {
                         long cRP = uploadQueue.pollFirst();
                         Region region = getRegion(cRP);
@@ -234,28 +235,27 @@ public class Renderer {
         ImageHelper.fillImage(stack, Textures.skybox, stagingBuffer);
         System.out.println("Texture initialization took " + (System.currentTimeMillis() - startTime) + "ms");
     }
-    public static void updateChunk(MemoryStack stack, long packedChunkPos) {
+    public static boolean updateChunk(MemoryStack stack, long packedChunkPos) {
         Chunk chunk = getChunkGlobalPos(packedChunkPos);
         if (chunk != null) {
-            Vector3i chunkPos = new Vector3i(chunk.cXI, chunk.cYI, chunk.cZI);
+            if (chunk.cX > 128 || chunk.cZ > 128) {return true;}
+            Vector3i chunkPos = new Vector3i((int) chunk.cX, (int) chunk.cY, (int) chunk.cZ);
             long wrappedPackedChunkPos = World.wrapChunkPos(chunk.cX, chunk.cY, chunk.cZ);
             Long prev = duplicateChunks.getOrDefault(wrappedPackedChunkPos, Long.MAX_VALUE);
             if (prev != Long.MAX_VALUE) {
                 System.out.println("Duplicate: x" + (chunkPos.x()+" y"+chunkPos.y()+" z"+chunkPos.z()) + " Current: "+packedChunkPos+" Prev: "+prev);
-                return;
+                return true;
             }
             duplicateChunks.put(wrappedPackedChunkPos, packedChunkPos);
-            updateChunkBlocks(stack, wrappedPackedChunkPos, chunkPos, packedChunkPos, chunk);
-            updateChunkLights(stack, wrappedPackedChunkPos, chunkPos, packedChunkPos, chunk);
+            if (!updateChunkBlocks(stack, wrappedPackedChunkPos, chunkPos, packedChunkPos, chunk)) {return false;}
+            if (!updateChunkLights(stack, wrappedPackedChunkPos, chunkPos, packedChunkPos, chunk)) {return false;}
         }
+        return true;
     }
     public static final int lodsByteSize = lodsPerChunk*8;
-    public static void updateChunkBlocks(MemoryStack stack, long wPackedChunkPos, Vector3i chunkPos, long packedChunkPos, Chunk chunk) {
-        long chunkPtr = chunkSSBO.stagingBuffer.pointer.get(0);
-        long voxelPtr = voxelSSBO.stagingBuffer.pointer.get(0);
-        if (initialized) {
-            vmaVirtualFree(blocks.get(0), chunkBlockAllocs.get(wPackedChunkPos));
-        }
+    public static boolean updateChunkBlocks(MemoryStack stack, long wPackedChunkPos, Vector3i chunkPos, long packedChunkPos, Chunk chunk) {
+        //long chunkPtr = chunkSSBO.stagingBuffer.pointer.get(0);
+        //long voxelPtr = voxelSSBO.stagingBuffer.pointer.get(0);
         VmaVirtualAllocationCreateInfo allocCreateInfo = VmaVirtualAllocationCreateInfo.calloc(stack);
         allocCreateInfo.alignment(4);
         int paletteSize = chunk.getBlockPaletteSize();
@@ -274,58 +274,61 @@ public class Renderer {
             }
             allocCreateInfo.size(((paletteSize + compressedBlocks.length) * 4L)+lodsBytes);
         }
+        int reqSpace = ((7+paletteSize+(compressedBlocks != null ? compressedBlocks.length : 0))*4) + (lodData != null ? lodsByteSize : 0);
+        long stagingOffset = alignStaging(reqSpace);
+        if (stagingOffset < 0) {return false;}
+        long ptr = stagingOffset+stagingBuffer.pointer.get(0);
 
         PointerBuffer alloc = BufferUtils.createPointerBuffer(1);
         LongBuffer offset = BufferUtils.createLongBuffer(1);
         long res = vmaVirtualAllocate(blocks.get(0), allocCreateInfo, alloc, offset);
         if (res == VK_SUCCESS) {
+            if (initialized) {
+                vmaVirtualFree(blocks.get(0), chunkBlockAllocs.get(wPackedChunkPos));
+            }
             chunkBlockAllocs.put(wPackedChunkPos, alloc.get());
             int pointer = (int) offset.get(0);
             long chunkBufOffset = (long)wPackedChunkPos*chunkByteSize;
-            MemoryUtil.memIntBuffer(chunkPtr+chunkBufOffset, 7)
+            MemoryUtil.memIntBuffer(ptr, chunkByteSize/4)
                     .put(0, pointer/4).put(1, paletteSize).put(2, bitsPerValue).put(3, valueMask)
                     .put(4, chunkPos.x()).put(5, chunkPos.y()).put(6, chunkPos.z());
-            MemoryUtil.memIntBuffer(voxelPtr+pointer, paletteSize)
+            ptr+=chunkByteSize;
+            MemoryUtil.memIntBuffer(ptr, paletteSize)
                     .put(0, blockPalette);
             if (compressedBlocks != null) {
-                MemoryUtil.memIntBuffer(voxelPtr+pointer+(paletteSize*4L), compressedBlocks.length)
+                ptr+=paletteSize*4;
+                MemoryUtil.memIntBuffer(ptr, compressedBlocks.length)
                         .put(0, compressedBlocks);
                 if (lodData != null) {
-                    MemoryUtil.memLongBuffer(voxelPtr + pointer + ((paletteSize + compressedBlocks.length) * 4L), lodsPerChunk)
+                    ptr+=compressedBlocks.length*4;
+                    MemoryUtil.memLongBuffer(ptr, lodsPerChunk)
                             .put(0, lodData);
                 }
             }
             if (initialized) {
-                //updateRegion(World.packRegionPos(new Vector3i(chunkPos).div(regionSizeChunks)));
-                VkBufferCopy.Buffer chunkBufferCopy = VkBufferCopy.calloc(1, stack).srcOffset(chunkBufOffset).dstOffset(chunkBufOffset).size(chunkByteSize);
-                vkCmdCopyBuffer(currentCmdBuffer, chunkSSBO.stagingBuffer.buffer[0], chunkSSBO.buffer.buffer[0], chunkBufferCopy);
+                VkBufferCopy.Buffer chunkBufferCopy = VkBufferCopy.calloc(1, stack).srcOffset(stagingOffset).dstOffset(chunkBufOffset).size(chunkByteSize);
+                vkCmdCopyBuffer(currentCmdBuffer, stagingBuffer.buffer[0], chunkSSBO.buffer[0], chunkBufferCopy);
                 if (compressedBlocks != null) {
-                    VkBufferCopy.Buffer voxelBufferCopy = VkBufferCopy.calloc(1, stack).srcOffset(pointer).dstOffset(pointer).size(((paletteSize + compressedBlocks.length) * 4L)+lodsBytes);
-                    vkCmdCopyBuffer(currentCmdBuffer, voxelSSBO.stagingBuffer.buffer[0], voxelSSBO.buffer.buffer[0], voxelBufferCopy);
+                    VkBufferCopy.Buffer voxelBufferCopy = VkBufferCopy.calloc(1, stack).srcOffset(stagingOffset+chunkByteSize).dstOffset(pointer).size(((paletteSize + compressedBlocks.length) * 4L)+lodsBytes);
+                    vkCmdCopyBuffer(currentCmdBuffer, stagingBuffer.buffer[0], voxelSSBO.buffer[0], voxelBufferCopy);
+                } else {
+                    VkBufferCopy.Buffer voxelBufferCopy = VkBufferCopy.calloc(1, stack).srcOffset(stagingOffset+chunkByteSize).dstOffset(pointer).size(paletteSize * 4L);
+                    vkCmdCopyBuffer(currentCmdBuffer, stagingBuffer.buffer[0], voxelSSBO.buffer[0], voxelBufferCopy);
                 }
-//                Vector3i ogLodPos = new Vector3i(chunkPos).mul(lodSize);
-//                for (int z = ogLodPos.z(); z < ogLodPos.z() + lodSize; z++) {
-//                    for (int x = ogLodPos.x(); x < ogLodPos.x() + lodSize; x++) {
-//                        for (int y = ogLodPos.y(); y < ogLodPos.y() + lodSize; y++) {
-//                            updateLOD(World.packLodPos(new Vector3i(x, y, z)));
-//                        }
-//                    }
-//                }
             }
         } else {
             System.out.print("blocksSSBO ran out of space! \n");
             Main.isClosing = true;
+            return false;
         }
+        return true;
     }
-    public static void updateChunkLights(MemoryStack stack, long wPackedChunkPos, Vector3i chunkPos, long packedChunkPos, Chunk chunk) {
+    public static boolean updateChunkLights(MemoryStack stack, long wPackedChunkPos, Vector3i chunkPos, long packedChunkPos, Chunk chunk) {
         if (!getRegion(packRegionPos(chunkPos.x()>>regionBitsChunks, chunkPos.y()>>regionBitsChunks, chunkPos.z()>>regionBitsChunks)).neighborsGenerated) {
-            return;
+            return true;
         }
-        long chunkPtr = lightChunkSSBO.stagingBuffer.pointer.get(0);
-        long lightPtr = lightSSBO.stagingBuffer.pointer.get(0);
-        if (initialized) {
-            vmaVirtualFree(lights.get(0), chunkLightBlockAllocs.get(wPackedChunkPos));
-        }
+        //long chunkPtr = lightChunkSSBO.stagingBuffer.pointer.get(0);
+        //long lightPtr = lightSSBO.stagingBuffer.pointer.get(0);
         VmaVirtualAllocationCreateInfo allocCreateInfo = VmaVirtualAllocationCreateInfo.calloc(stack);
         allocCreateInfo.alignment(4);
         int paletteSize = chunk.getLightPaletteSize();
@@ -337,35 +340,46 @@ public class Renderer {
         } else {
             allocCreateInfo.size((paletteSize + compressedLights.length) * 4L);
         }
+        int reqSpace = ((7+paletteSize+(compressedLights != null ? compressedLights.length : 0))*4);
+        long stagingOffset = alignStaging(reqSpace);
+        if (stagingOffset < 0) {return false;}
+        long ptr = stagingOffset+stagingBuffer.pointer.get(0);
 
         PointerBuffer alloc = BufferUtils.createPointerBuffer(1);
         LongBuffer offset = BufferUtils.createLongBuffer(1);
         long res = vmaVirtualAllocate(lights.get(0), allocCreateInfo, alloc, offset);
         if (res == VK_SUCCESS) {
+            if (initialized) {
+                vmaVirtualFree(lights.get(0), chunkLightBlockAllocs.get(wPackedChunkPos));
+            }
             chunkLightBlockAllocs.put(wPackedChunkPos, alloc.get());
             int pointer = (int) offset.get(0);
             long chunkBufOffset = (long)wPackedChunkPos*chunkByteSize;
-            MemoryUtil.memIntBuffer(chunkPtr+chunkBufOffset, 7)
+            MemoryUtil.memIntBuffer(ptr, 7)
                     .put(0, pointer/4).put(1, paletteSize).put(2, bitsPerValue == 0 ? (chunk.blockPalette.getFirst() == 0 ? -1 : 0) : bitsPerValue).put(3, valueMask)
                     .put(4, chunkPos.x()).put(5, chunkPos.y()).put(6, chunkPos.z());
-            MemoryUtil.memIntBuffer(lightPtr+pointer, paletteSize)
+            ptr+=chunkByteSize;
+            MemoryUtil.memIntBuffer(ptr, paletteSize)
                     .put(0, chunk.getLightPalette());
             if (compressedLights != null) {
-                MemoryUtil.memIntBuffer(lightPtr+pointer+(paletteSize*4L), compressedLights.length)
+                ptr+=paletteSize*4;
+                MemoryUtil.memIntBuffer(ptr, compressedLights.length)
                         .put(0, compressedLights);
             }
             if (initialized) {
-                VkBufferCopy.Buffer chunkBufferCopy = VkBufferCopy.calloc(1, stack).srcOffset(chunkBufOffset).dstOffset(chunkBufOffset).size(chunkByteSize);
-                vkCmdCopyBuffer(currentCmdBuffer, lightChunkSSBO.stagingBuffer.buffer[0], lightChunkSSBO.buffer.buffer[0], chunkBufferCopy);
+                VkBufferCopy.Buffer chunkBufferCopy = VkBufferCopy.calloc(1, stack).srcOffset(stagingOffset).dstOffset(chunkBufOffset).size(chunkByteSize);
+                vkCmdCopyBuffer(currentCmdBuffer, stagingBuffer.buffer[0], lightChunkSSBO.buffer[0], chunkBufferCopy);
                 if (compressedLights != null) {
-                    VkBufferCopy.Buffer lightBufferCopy = VkBufferCopy.calloc(1, stack).srcOffset(pointer).dstOffset(pointer).size((paletteSize + compressedLights.length) * 4L);
-                    vkCmdCopyBuffer(currentCmdBuffer, lightSSBO.stagingBuffer.buffer[0], lightSSBO.buffer.buffer[0], lightBufferCopy);
+                    VkBufferCopy.Buffer lightBufferCopy = VkBufferCopy.calloc(1, stack).srcOffset(stagingOffset+chunkByteSize).dstOffset(pointer).size((paletteSize + compressedLights.length) * 4L);
+                    vkCmdCopyBuffer(currentCmdBuffer, stagingBuffer.buffer[0], lightSSBO.buffer[0], lightBufferCopy);
                 }
             }
         } else {
             System.out.println("lightsSSBO ran out of space!");
             Main.isClosing = true;
+            return false;
         }
+        return true;
     }
 
     public static void drawRaster(MemoryStack stack) throws IOException {
@@ -849,8 +863,9 @@ public class Renderer {
     }
 
     public static int gigabyte = 1000000000;
-    public static int voxelSSBOSize = (int) (gigabyte*1.5f);
-    public static int lightSSBOSize = gigabyte;
+    public static final int stagingBufSize = (int) (gigabyte*0.1f);
+    public static int voxelSSBOSize = gigabyte*2;
+    public static int lightSSBOSize = (int) (gigabyte*1.5f);
     public static int chunkArrSize = sizeChunks*sizeChunks*heightChunks;
     public static int chunkByteSize = 7*4;
     public static int chunkSSBOSize = chunkArrSize*chunkByteSize;
@@ -858,6 +873,8 @@ public class Renderer {
     public static PointerBuffer lights;
     public static Long2LongOpenHashMap chunkBlockAllocs;
     public static Long2LongOpenHashMap chunkLightBlockAllocs;
+    public static Buffer stagingBuffer = null;
+    public static long stagingPos = 0;
     public static void fillSSBOs(MemoryStack stack) {
         long startTime = System.currentTimeMillis();
         if (blocks != null) {
@@ -875,14 +892,21 @@ public class Renderer {
         vmaCreateVirtualBlock(lightBlockCreateInfo, lights);
         chunkLightBlockAllocs = new Long2LongOpenHashMap(chunkArrSize);
 
-        VkBufferCopy.Buffer chunkBufferCopy = VkBufferCopy.calloc(1, stack).srcOffset(0).dstOffset(0).size(chunkSSBOSize);
-        vkCmdCopyBuffer(currentCmdBuffer, chunkSSBO.stagingBuffer.buffer[0], chunkSSBO.buffer.buffer[0], chunkBufferCopy);
-        VkBufferCopy.Buffer voxelBufferCopy = VkBufferCopy.calloc(1, stack).srcOffset(0).dstOffset(0).size(voxelSSBOSize);
-        vkCmdCopyBuffer(currentCmdBuffer, voxelSSBO.stagingBuffer.buffer[0], voxelSSBO.buffer.buffer[0], voxelBufferCopy);
-        VkBufferCopy.Buffer lightChunkBufferCopy = VkBufferCopy.calloc(1, stack).srcOffset(0).dstOffset(0).size(chunkSSBOSize);
-        vkCmdCopyBuffer(currentCmdBuffer, lightChunkSSBO.stagingBuffer.buffer[0], lightChunkSSBO.buffer.buffer[0], lightChunkBufferCopy);
-        VkBufferCopy.Buffer lightBufferCopy = VkBufferCopy.calloc(1, stack).srcOffset(0).dstOffset(0).size(lightSSBOSize);
-        vkCmdCopyBuffer(currentCmdBuffer, lightSSBO.stagingBuffer.buffer[0], lightSSBO.buffer.buffer[0], lightBufferCopy);
+//        Buffer chunkStaging = new Buffer(stack, chunkSSBOSize, VK_BUFFER_USAGE_TRANSFER_SRC_BIT, VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT, true);
+//        VkBufferCopy.Buffer chunkBufferCopy = VkBufferCopy.calloc(1, stack).srcOffset(0).dstOffset(0).size(chunkSSBOSize);
+//        vkCmdCopyBuffer(currentCmdBuffer, chunkStaging.buffer[0], chunkSSBO.buffer[0], chunkBufferCopy);
+//        Buffer voxelStaging = new Buffer(stack, voxelSSBOSize, VK_BUFFER_USAGE_TRANSFER_SRC_BIT, VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT, true);
+//        VkBufferCopy.Buffer voxelBufferCopy = VkBufferCopy.calloc(1, stack).srcOffset(0).dstOffset(0).size(voxelSSBOSize);
+//        vkCmdCopyBuffer(currentCmdBuffer, voxelStaging.buffer[0], voxelSSBO.buffer[0], voxelBufferCopy);
+//        Buffer lightChunkStaging = new Buffer(stack, chunkSSBOSize, VK_BUFFER_USAGE_TRANSFER_SRC_BIT, VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT, true);
+//        VkBufferCopy.Buffer lightChunkBufferCopy = VkBufferCopy.calloc(1, stack).srcOffset(0).dstOffset(0).size(chunkSSBOSize);
+//        vkCmdCopyBuffer(currentCmdBuffer, lightChunkStaging.buffer[0], lightChunkSSBO.buffer[0], lightChunkBufferCopy);
+//        Buffer lightStaging = new Buffer(stack, lightSSBOSize, VK_BUFFER_USAGE_TRANSFER_SRC_BIT, VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT, true);
+//        VkBufferCopy.Buffer lightBufferCopy = VkBufferCopy.calloc(1, stack).srcOffset(0).dstOffset(0).size(lightSSBOSize);
+//        vkCmdCopyBuffer(currentCmdBuffer, lightStaging.buffer[0], lightSSBO.buffer[0], lightBufferCopy);
+        if (stagingBuffer == null) {
+            stagingBuffer = new Buffer(stack, stagingBufSize, VK_BUFFER_USAGE_TRANSFER_SRC_BIT, VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT, false);
+        }
         ssboBarriers(stack);
         System.out.println("Took "+(System.currentTimeMillis()-startTime)+"ms to fill SSBOs.");
     }
@@ -895,7 +919,7 @@ public class Renderer {
                 .dstStageMask(VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT)
                 .srcQueueFamilyIndex(VK_QUEUE_FAMILY_IGNORED)
                 .dstQueueFamilyIndex(VK_QUEUE_FAMILY_IGNORED)
-                .buffer(chunkSSBO.buffer.buffer[0])
+                .buffer(chunkSSBO.buffer[0])
                 .offset(0).size(chunkSSBOSize);
         barrierBuf.get(1)
                 .sType(VK_STRUCTURE_TYPE_BUFFER_MEMORY_BARRIER_2)
@@ -904,7 +928,7 @@ public class Renderer {
                 .dstStageMask(VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT)
                 .srcQueueFamilyIndex(VK_QUEUE_FAMILY_IGNORED)
                 .dstQueueFamilyIndex(VK_QUEUE_FAMILY_IGNORED)
-                .buffer(voxelSSBO.buffer.buffer[0])
+                .buffer(voxelSSBO.buffer[0])
                 .offset(0).size(voxelSSBOSize);
         barrierBuf.get(2)
                 .sType(VK_STRUCTURE_TYPE_BUFFER_MEMORY_BARRIER_2)
@@ -913,7 +937,7 @@ public class Renderer {
                 .dstStageMask(VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT)
                 .srcQueueFamilyIndex(VK_QUEUE_FAMILY_IGNORED)
                 .dstQueueFamilyIndex(VK_QUEUE_FAMILY_IGNORED)
-                .buffer(lightChunkSSBO.buffer.buffer[0])
+                .buffer(lightChunkSSBO.buffer[0])
                 .offset(0).size(chunkSSBOSize);
         barrierBuf.get(3)
                 .sType(VK_STRUCTURE_TYPE_BUFFER_MEMORY_BARRIER_2)
@@ -922,7 +946,7 @@ public class Renderer {
                 .dstStageMask(VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT)
                 .srcQueueFamilyIndex(VK_QUEUE_FAMILY_IGNORED)
                 .dstQueueFamilyIndex(VK_QUEUE_FAMILY_IGNORED)
-                .buffer(lightSSBO.buffer.buffer[0])
+                .buffer(lightSSBO.buffer[0])
                 .offset(0).size(lightSSBOSize);
         VkDependencyInfo dependencyInfo = VkDependencyInfo.calloc(stack)
                 .sType(VK13.VK_STRUCTURE_TYPE_DEPENDENCY_INFO)
@@ -944,6 +968,13 @@ public class Renderer {
                 .sType(VK13.VK_STRUCTURE_TYPE_DEPENDENCY_INFO)
                 .pBufferMemoryBarriers(barrierBuf);
         vkCmdPipelineBarrier2(currentCmdBuffer, dependencyInfo);
+    }
+    public static final int stagingAlignment = 4;
+    public static long alignStaging(int reqSpace) {
+        stagingPos = (stagingPos + (stagingAlignment - 1)) & -stagingAlignment;
+        long startPos = stagingPos;
+        stagingPos += reqSpace;
+        return stagingPos >= stagingBufSize ? -1 : startPos;
     }
 
     public static void cleanup() {

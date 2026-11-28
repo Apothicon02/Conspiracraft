@@ -15,7 +15,6 @@ import static org.conspiracraft.world.World.*;
 public class Chunk {
     public final long cCP;
     public final long cX, cY, cZ;
-    public final int cXI, cYI, cZI;
     public static final int totalVoxels = chunkSize*chunkSize*chunkSize;
 
     public Chunk(long compressedChunkPos) {
@@ -23,9 +22,6 @@ public class Chunk {
         this.cX = (compressedChunkPos >> 42) & 0x3FFFFF;
         this.cZ = (compressedChunkPos >> 20) & 0x3FFFFF;
         this.cY = compressedChunkPos & 0xFFFFF;
-        this.cXI = (int)this.cX;
-        this.cYI = (int)this.cY;
-        this.cZI = (int)this.cZ;
         blockPalette = new IntArrayList(new int[]{0});
         blockData = new BitBuffer(totalVoxels, 0);
         lightPalette = new IntArrayList(new int[]{0});
@@ -342,7 +338,7 @@ public class Chunk {
         Chunk chunkEast = getChunkGlobalPosOrTemp(packChunkPos(cX+1, cY, cZ));
         Chunk chunkSouth = getChunkGlobalPosOrTemp(packChunkPos(cX, cY, cZ-1));
         Chunk chunkWest = getChunkGlobalPosOrTemp(packChunkPos(cX-1, cY, cZ));
-        int offX = (cXI%regionSizeChunks)*chunkSize, offY = (cYI%regionSizeChunks)*chunkSize, offZ = (cZI%regionSizeChunks)*chunkSize;
+        int offX = (((int)cX)%regionSizeChunks)*chunkSize, offY = (((int)cY)%regionSizeChunks)*chunkSize, offZ = (((int)cZ)%regionSizeChunks)*chunkSize;
         if (fluidPalette.size() > 1 || fluidPalette.getFirst() != 0) {
             for (int y = 0; y < chunkSize; y++) {
                 for (int x = 0; x < chunkSize; x++) {

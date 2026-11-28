@@ -2,7 +2,6 @@ package org.conspiracraft.world;
 
 import it.unimi.dsi.fastutil.floats.FloatArrayList;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
-import org.conspiracraft.graphics.Renderer;
 import org.conspiracraft.graphics.buffers.Buffer;
 import org.conspiracraft.graphics.buffers.BufferHelper;
 import org.conspiracraft.utils.Utils;
@@ -10,8 +9,6 @@ import org.joml.Matrix4f;
 import org.joml.Vector3i;
 import org.joml.Vector4f;
 import org.lwjgl.system.MemoryStack;
-import org.lwjgl.system.MemoryUtil;
-import org.lwjgl.vulkan.VkBufferCopy;
 
 import java.io.File;
 import java.io.IOException;
@@ -24,7 +21,6 @@ import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.util.ArrayDeque;
 
-import static org.conspiracraft.graphics.Graphics.*;
 import static org.conspiracraft.graphics.Renderer.*;
 import static org.conspiracraft.world.World.*;
 import static org.lwjgl.system.MemoryUtil.memFloatBuffer;
@@ -217,15 +213,15 @@ public class Region {
             long wPackedChunkPos = World.wrapChunkPos(chunk.cX, chunk.cY, chunk.cZ);
             vmaVirtualFree(blocks.get(0), chunkBlockAllocs.get(wPackedChunkPos));
             vmaVirtualFree(lights.get(0), chunkLightBlockAllocs.get(wPackedChunkPos));
-            long chunkPtr = chunkSSBO.stagingBuffer.pointer.get(0);
-            long chunkBufOffset = wPackedChunkPos * Renderer.chunkByteSize;
-            MemoryUtil.memIntBuffer(chunkPtr + chunkBufOffset, 7);
-            VkBufferCopy.Buffer chunkBufferCopy = VkBufferCopy.calloc(1).srcOffset(chunkBufOffset).dstOffset(chunkBufOffset).size(Renderer.chunkByteSize);
-            vkCmdCopyBuffer(currentCmdBuffer, chunkSSBO.stagingBuffer.buffer[0], chunkSSBO.buffer.buffer[0], chunkBufferCopy);
-
-            chunkPtr = lightChunkSSBO.stagingBuffer.pointer.get(0);
-            MemoryUtil.memIntBuffer(chunkPtr + chunkBufOffset, 7);
-            vkCmdCopyBuffer(currentCmdBuffer, lightChunkSSBO.stagingBuffer.buffer[0], lightChunkSSBO.buffer.buffer[0], chunkBufferCopy);
+//            long chunkPtr = chunkSSBO.stagingBuffer.pointer.get(0);
+//            long chunkBufOffset = wPackedChunkPos * Renderer.chunkByteSize;
+//            MemoryUtil.memIntBuffer(chunkPtr + chunkBufOffset, 7);
+//            VkBufferCopy.Buffer chunkBufferCopy = VkBufferCopy.calloc(1).srcOffset(chunkBufOffset).dstOffset(chunkBufOffset).size(Renderer.chunkByteSize);
+//            vkCmdCopyBuffer(currentCmdBuffer, chunkSSBO.stagingBuffer.buffer[0], chunkSSBO.buffer.buffer[0], chunkBufferCopy);
+//
+//            chunkPtr = lightChunkSSBO.stagingBuffer.pointer.get(0);
+//            MemoryUtil.memIntBuffer(chunkPtr + chunkBufOffset, 7);
+//            vkCmdCopyBuffer(currentCmdBuffer, lightChunkSSBO.stagingBuffer.buffer[0], lightChunkSSBO.buffer.buffer[0], chunkBufferCopy);
         }
         World.removeRegion(condensedRegionPos);
     }
@@ -244,6 +240,7 @@ public class Region {
     private final FloatArrayList verts = new FloatArrayList();
     private final IntArrayList indices = new IntArrayList();
     public void updateMesh(MemoryStack stack) throws IOException {
+        if (rXI > 16 || rZI > 16) {return;}
         //long start = System.nanoTime();
         int prevIndicesAmt = indices.size();
         int prevFluidIndicesAmt = fluidIndices.size();

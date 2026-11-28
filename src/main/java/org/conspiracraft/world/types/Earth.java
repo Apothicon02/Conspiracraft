@@ -1150,7 +1150,7 @@ public class Earth extends WorldType {
                 int rlX = x - (cXStart * chunkSize), rlZ = z - (cZStart * chunkSize);
                 int packed = (rlX * regionSize) + rlZ;
 
-                region2D.heights[packed] = (short) (SEA_LEVEL+(region2D.noises.plains()[packed]*10));
+                region2D.heights[packed] = (short) (SEA_LEVEL+15+(region2D.noises.hills()[packed]*20)+(region2D.noises.plains()[packed]*10));
                 double biomeNoise = region2D.noises.biome()[packed];
                 double detailNoise = region2D.noises.detail()[packed];
                 double ridges = region2D.noises.ridges()[packed];
