@@ -32,7 +32,7 @@ public class ComplexEntityTypes {
     }
 
     public static ComplexEntityType
-            ZOMBIE = create(List.of(EntityTags.hostile), (ComplexEntityType) new ComplexEntityType("mob/texture/zombie").setScale(0.8f, 1.95f, 0.8f));
+            ZOMBIE = create(List.of(EntityTags.hostile), (ComplexEntityType) new ComplexEntityType("mob/texture/zombie").setScale(0.8f, 1.95f, 0.8f).vulnerable());
 
     private static ComplexEntityType create(ComplexEntityType type) {
         entityTypeMap.put(entityTypeMap.size(), type);

@@ -17,6 +17,7 @@ public class Models {
 
     public static Model CUBE;
     public static Model CUBE_INV;
+    public static Model CUBE_UNCENTERED;
     public static Model QUAD;
     public static Model QUAD_CENTERED;
     public static Model DOUBLE_QUAD;
@@ -24,6 +25,7 @@ public class Models {
     public static void loadModels(long vertexPtr, long indexPtr) throws IOException {
         CUBE = loadObj(vertexPtr, indexPtr, "generic/model/cube");
         CUBE_INV = loadObj(vertexPtr, indexPtr, "generic/model/cube_inv");
+        CUBE_UNCENTERED = loadObj(vertexPtr, indexPtr, "generic/model/cube_uncentered");
         QUAD = loadObj(vertexPtr, indexPtr, "generic/model/quad");
         QUAD_CENTERED = loadObj(vertexPtr, indexPtr, "generic/model/quad_centered");
         DOUBLE_QUAD = loadObj(vertexPtr, indexPtr, "generic/model/double_quad");

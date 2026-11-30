@@ -32,8 +32,8 @@ public class EntityTypes {
     }
 
     public static EntityType
-            COW = create(new EntityType("animal/texture/cow")),
-            SHEEP = create(new EntityType("animal/texture/sheep")),
+            COW = create(new EntityType("animal/texture/cow").vulnerable()),
+            SHEEP = create(new EntityType("animal/texture/sheep").vulnerable()),
             FIREBALL = create(new EntityType("magic/texture/fireball")),
             ASH = create(new EntityType("misc/texture/ash")),
             SLIGHTLY_CRACKED = create(new EntityType("misc/texture/slightly_cracked")),
@@ -41,7 +41,7 @@ public class EntityTypes {
             VERY_CRACKED = create(new EntityType("misc/texture/very_cracked")),
             COMPLETELY_CRACKED = create(new EntityType("misc/texture/completely_cracked")),
             ROPE = create(new EntityType("misc/texture/rope")),
-            FROG = create(new EntityType("animal/texture/frog"));
+            FROG = create(new EntityType("animal/texture/frog").vulnerable());
 
     private static EntityType create(EntityType type) {
         entityTypeMap.put(entityTypeMap.size(), type);

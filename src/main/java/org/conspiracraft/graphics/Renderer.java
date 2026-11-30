@@ -635,7 +635,12 @@ public class Renderer {
     public static void drawCubeInv(Matrix4f modelMatrix, Vector4f color) {
         pushUBO.update(modelMatrix, color);
         pushUBO.push();
-        vkCmdDrawIndexed(currentCmdBuffer, Models.CUBE_INV.indexCount, 1, Models.CUBE_INV.indexOffset/Index.SIZE, 0, 0);
+        vkCmdDrawIndexed(currentCmdBuffer, Models.CUBE_INV.indexCount, 1, Models.CUBE_INV.indexOffset/Index.SIZE, Models.CUBE_INV.vertexOffset/Vertex.SIZE, 0);
+    }
+    public static void drawCubeUncentered(Matrix4f modelMatrix, Vector4f color) {
+        pushUBO.update(modelMatrix, color);
+        pushUBO.push();
+        vkCmdDrawIndexed(currentCmdBuffer, Models.CUBE_UNCENTERED.indexCount, 1, Models.CUBE_UNCENTERED.indexOffset/Index.SIZE, Models.CUBE_UNCENTERED.vertexOffset/Vertex.SIZE, 0);
     }
     public static void drawDoubleQuad(Matrix4f modelMatrix, Vector4f color) {
         pushUBO.update(modelMatrix, color);

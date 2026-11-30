@@ -16,6 +16,7 @@ import org.joml.*;
 
 import java.lang.Math;
 import java.nio.IntBuffer;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import static org.conspiracraft.graphics.Renderer.*;
 import static org.conspiracraft.graphics.Renderer.warpOffset;
@@ -104,10 +105,12 @@ public class Entity {
     public int hp = 20;
     public long prevHurt = 0;
     public void hurt(int dmg, Vector3f knockback) {
-        prevHurt = Main.currentTick;
-        hp -= dmg;
-        vel.add(knockback);
-        hurtFX();
+        if (type.vulnerable) {
+            prevHurt = Main.currentTick;
+            hp -= dmg;
+            vel.add(knockback);
+            hurtFX();
+        }
     }
     public void hurtFX() {}
 
@@ -144,14 +147,15 @@ public class Entity {
         drawCube(interpolatedMatrix, new Vector4f(0.95f, 0.95f, 0.95f, 1.f));
         drawDebug();
     }
+    public static final AtomicBoolean showDebug = new AtomicBoolean(false);
     public void drawDebug() {
-        if (GUI.showDebug) {
+        if (showDebug.get()) {
             pushUBO.updateTex(null);
             Matrix4f interpolatedMatrix = new Matrix4f();
-            Vector3d interpolatedPos = Utils.getInterpolatedVec(prevPos, pos);
+            Vector3d interpolatedPos = new Vector3d(aabb.xMin, aabb.yMin, aabb.zMin);
             interpolatedMatrix.setTranslation((float) (interpolatedPos.x() - warpOffset.x()), (float) (interpolatedPos.y() - warpOffset.y()), (float) (interpolatedPos.z() - warpOffset.z()));
-            interpolatedMatrix.translate(0, 0.5f, 0).scale((float) (aabb.xMax - aabb.xMin), (float) (aabb.yMax - aabb.yMin), (float) (aabb.zMax - aabb.zMin));
-            drawCube(interpolatedMatrix, new Vector4f(0.95f, 0.95f, 0.95f, 1.f));
+            interpolatedMatrix.scale((float) (aabb.xMax - aabb.xMin), (float) (aabb.yMax - aabb.yMin), (float) (aabb.zMax - aabb.zMin));
+            drawCubeUncentered(interpolatedMatrix, new Vector4f(0.95f, 0.95f, 0.95f, 1.f));
         }
     }
     public Vector4f getColor() {

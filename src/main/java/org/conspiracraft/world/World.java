@@ -791,17 +791,17 @@ public class World {
         }
     }
 
-    public static List<Entity> getEntities(Vector3d pos, float range) {
+    public static List<Entity> getEntities(Vector3d pos, float range, boolean requireVulnerable) {
         List<Entity> nearbyEntities = new ArrayList<>();
         for (int i = 0; i < entities.size(); i++) {
             Entity entity = entities.get(i);
-            if (entity.pos.distanceSquared(pos) <= range) {
+            if ((entity.type.vulnerable || !requireVulnerable) && entity.pos.distance(pos) <= range) {
                 nearbyEntities.add(entity);
             }
         }
         for (int i = 0; i < entitiesComplex.size(); i++) {
             Entity entity = entitiesComplex.get(i);
-            if (entity.pos.distanceSquared(pos) <= range) {
+            if ((entity.type.vulnerable || !requireVulnerable) && entity.pos.distance(pos) <= range) {
                 nearbyEntities.add(entity);
             }
         }

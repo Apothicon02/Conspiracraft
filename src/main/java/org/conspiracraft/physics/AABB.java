@@ -125,4 +125,14 @@ public class AABB {
         }
         return deltaZ;
     }
+    public boolean intersectsLine(double x1, double y1, double z1, double x2, double y2, double z2) {
+        double halfX = (xMax - xMin) * 0.5f, halfY = (yMax - yMin) * 0.5f, halfZ = (zMax - zMin) * 0.5f,
+                midX = (x1 + x2 - xMin - xMax) * 0.5f, midY = (y1 + y2 - yMin - yMax) * 0.5f, midZ = (z1 + z2 - zMin - zMax) * 0.5f,
+                lengthX = (x2 - x1) * 0.5f, lengthY = (y2 - y1) * 0.5f, lengthZ = (z2 - z1) * 0.5f;
+        double lengthAbsX = Math.abs(lengthX), lengthAbsY = Math.abs(lengthY), lengthAbsZ = Math.abs(lengthZ);
+        return !(Math.abs(midX) > halfX + lengthAbsX || Math.abs(midY) > halfY + lengthAbsY || Math.abs(midZ) > halfZ + lengthAbsZ ||
+                Math.abs(midY * lengthZ - midZ * lengthY) > halfY * lengthAbsZ + halfZ * lengthAbsY ||
+                Math.abs(midZ * lengthX - midX * lengthZ) > halfZ * lengthAbsX + halfX * lengthAbsZ ||
+                Math.abs(midX * lengthY - midY * lengthX) > halfX * lengthAbsY + halfY * lengthAbsX);
+    }
 }

@@ -9,6 +9,7 @@ public class EntityType {
     public Vector2i atlasOffset = null;
     public float size = 1.f;
     public Vector3f scale = new Vector3f(1);
+    public boolean vulnerable = false;
     public EntityType() {}
     public EntityType(String name) {this.id = EntityTypes.entityTypeMap.size(); this.name = name;}
     public EntityType atlasOffset(int x, int y) {
@@ -21,5 +22,9 @@ public class EntityType {
     }
     public Vector3f getScale() {
         return new Vector3f(scale);
+    }
+    public EntityType vulnerable() {
+        this.vulnerable = true;
+        return this;
     }
 }
