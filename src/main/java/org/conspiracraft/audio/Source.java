@@ -1,5 +1,6 @@
 package org.conspiracraft.audio;
 
+import org.joml.Vector3d;
 import org.joml.Vector3f;
 import org.lwjgl.openal.AL10;
 
@@ -24,8 +25,9 @@ public class Source {
         AL10.alSource3f(sourceID, AL10.AL_POSITION, pos.x, pos.y, pos.z);
     }
 
+    public boolean destroyed = false;
     public boolean isPlaying() {
-        return AL10.alGetSourcei(sourceID, AL10.AL_SOURCE_STATE) == AL10.AL_PLAYING;
+        return destroyed ? false : AL10.alGetSourcei(sourceID, AL10.AL_SOURCE_STATE) == AL10.AL_PLAYING;
     }
 
     public void play(SFX sfx, boolean force) {
@@ -59,16 +61,28 @@ public class Source {
             AL10.alSourcef(sourceID, AL10.AL_PITCH, basePitch+speed);
         }
     }
-    public void setPos(Vector3f pos) {
-        AL10.alSource3f(sourceID, AL10.AL_POSITION, pos.x, pos.y, pos.z);
+    public void setPos(Vector3d pos) {
+        setPos((float) pos.x(), (float) pos.y(), (float) pos.z());
     }
-    public void setVel(Vector3f vel) {
-        AL10.alSource3f(sourceID, AL10.AL_VELOCITY, vel.x, vel.y, vel.z);
-        float speed = Math.max(1+threshold, Math.max(Math.abs(vel.x), Math.max(Math.abs(vel.y), Math.abs(vel.z))))-(1+threshold);
+    public void setPos(Vector3f pos) {
+        setPos(pos.x(), pos.y(), pos.z());
+    }
+    public void setPos(double x, double y, double z) {
+        setPos((float) x, (float) y, (float) z);
+    }
+    public void setPos(float x, float y, float z) {
+        AL10.alSource3f(sourceID, AL10.AL_POSITION, x, y, z);
+    }
+    public void setVel(Vector3d vel) {setVel((float) vel.x(), (float) vel.y(), (float) vel.z());}
+    public void setVel(Vector3f vel) {setVel(vel.x(), vel.y(), vel.z());}
+    public void setVel(float x, float y, float z) {
+        AL10.alSource3f(sourceID, AL10.AL_VELOCITY, x, y, z);
+        float speed = Math.max(1+threshold, Math.max(Math.abs(x), Math.max(Math.abs(y), Math.abs(z))))-(1+threshold);
         setPitch(basePitch, speed);
     }
 
     public void delete() {
+        destroyed = true;
         AL10.alDeleteSources(sourceID);
     }
 }

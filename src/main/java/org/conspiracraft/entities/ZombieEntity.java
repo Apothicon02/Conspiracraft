@@ -1,10 +1,15 @@
 package org.conspiracraft.entities;
 
 import org.conspiracraft.Main;
+import org.conspiracraft.audio.AudioController;
+import org.conspiracraft.audio.SFX;
+import org.conspiracraft.audio.Sounds;
+import org.conspiracraft.audio.Source;
 import org.conspiracraft.blocks.types.BlockTypes;
 import org.conspiracraft.physics.AABB;
 import org.conspiracraft.physics.PhysicsHelper;
 import org.conspiracraft.graphics.textures.Textures;
+import org.conspiracraft.player.Player;
 import org.conspiracraft.utils.Utils;
 import org.conspiracraft.world.World;
 import org.joml.*;
@@ -19,12 +24,17 @@ public class ZombieEntity extends Entity {
         super(type, pos, matrix, scaleOffset);
     }
 
+    public static final SFX[] moanSFXs = new SFX[]{Sounds.ZOMBIE_MOAN, Sounds.ZOMBIE_MOAN2, Sounds.ZOMBIE_MOAN3};
+    public Source moanSource = null;
+    public int moanSFXI = 0;
+    public Source hurtSource = null;
+    public int hurtSFXI = 0;
     public boolean slumpDir = false;
     public float slump = 0.f;
     public final static Vector3f up = new Vector3f(0, 1, 0);
     @Override
     public boolean tick() {
-        baseTick();
+        if (baseTick()) {return true;}
         Vector3f scale = new Vector3f();
         matrix.getScale(scale);
         AABB footAABB = new AABB(aabb.xMin, aabb.xMax, aabb.yMin - 0.075f, aabb.yMin, aabb.zMin, aabb.zMax);
@@ -77,6 +87,7 @@ public class ZombieEntity extends Entity {
                 vel.add(new Vector3f((float) Utils.mix(Math.random()-0.5f, -dir.x(), 0.7f), 0, (float) Utils.mix(Math.random()-0.5f, -dir.z(), 0.7f)));
                 slump += 0.25f;
                 slumpDir = true;
+                moan(0.3f);
             } else if (slumpDir) {
                 slump += 0.2f;
                 if (slump >= 1.f) {
@@ -93,6 +104,9 @@ public class ZombieEntity extends Entity {
                 vel.add(Utils.normalize(new Vector3d(Main.player.pos).sub(pos)).mul(0.1f, 0.f, 0.1f));
             }
         }
+        if (Math.random() < 0.001f) {
+            moan(0.125f);
+        }
         vel.mul(friction);
         float modifiedGrav = World.worldType.gravity();
         if (!onSolid) {
@@ -105,10 +119,31 @@ public class ZombieEntity extends Entity {
         return false;
     }
 
+    public void moan(float gain) {
+        if (moanSource == null || !moanSource.isPlaying()) {
+            moanSource = new Source(new Vector3f(pos), gain + (Player.playerRand.nextFloat()*0.02f), 0.65f + (Player.playerRand.nextFloat()*0.1f), 0.f, 0);
+            moanSource.play(moanSFXs[moanSFXI], true);
+            moanSFXI+=1+Player.playerRand.nextInt(2);
+            if (moanSFXI >= moanSFXs.length) {moanSFXI = 0;}
+            AudioController.disposableSources.add(moanSource);
+        }
+    }
+
+    @Override
+    public void hurtFX() {
+        if (hurtSource == null || !hurtSource.isPlaying()) {
+            hurtSource = new Source(new Vector3f(pos), 0.3f + (Player.playerRand.nextFloat()*0.03f), 1.f + (Player.playerRand.nextFloat()*0.1f), 0.f, 0);
+            hurtSource.play(moanSFXs[hurtSFXI], true);
+            hurtSFXI+=1+Player.playerRand.nextInt(2);
+            if (hurtSFXI >= moanSFXs.length) {hurtSFXI = 0;}
+            AudioController.disposableSources.add(hurtSource);
+        }
+    }
+
     @Override
     public void draw() {
         drawDebug();
-        Vector4f color = new Vector4f(1.f);
+        Vector4f color = getColor();
         Vector3f scale = new Vector3f();
         matrix.getScale(scale);
         pushUBO.updateTex(Textures.complexEntities);

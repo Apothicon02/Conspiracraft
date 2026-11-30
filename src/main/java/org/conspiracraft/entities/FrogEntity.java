@@ -39,7 +39,7 @@ public class FrogEntity extends Entity {
     public int croakSFXI = 0;
     @Override
     public boolean tick() {
-        baseTick();
+        if (baseTick()) {return true;}
         prevLength = length;
         Vector3f scale = new Vector3f();
         matrix.getScale(scale);
@@ -112,6 +112,7 @@ public class FrogEntity extends Entity {
 
     @Override
     public void draw() {
+        Vector4f color = getColor();
         drawBase();
         if (length > 0.02f) {
             float interpolatedLength = Utils.getInterpolatedFloat(prevLength, length);
@@ -126,7 +127,7 @@ public class FrogEntity extends Entity {
             Vector3d interpolatedPlrPos = Utils.getInterpolatedVec(Main.player.prevPos, Main.player.pos);
             Vector3f endPos = new Vector3f((float) (interpolatedPlrPos.x() - warpOffset.x()), (float) (interpolatedPlrPos.y() - warpOffset.y()), (float) (interpolatedPlrPos.z() - warpOffset.z()));
             endPos.set(Utils.mix(startPos.x(), endPos.x(), minLength), Utils.mix(startPos.y(), endPos.y(), minLength), Utils.mix(startPos.z(), endPos.z(), minLength));
-            Renderer.drawLineFixedWidth(startPos, endPos, matrix.getNormalizedRotation(new Quaternionf()), 0.3f, 0.04f, new Vector4f(0.85f, 0.075f, 0.075f, 1.f));//0.03125f
+            Renderer.drawLineFixedWidth(startPos, endPos, matrix.getNormalizedRotation(new Quaternionf()), 0.3f, 0.04f, new Vector4f(0.85f, 0.075f, 0.075f, 1.f).mul(color));//0.03125f
         }
     }
 }

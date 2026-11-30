@@ -1,8 +1,6 @@
 package org.conspiracraft.player;
 
-import org.conspiracraft.audio.AudioController;
-import org.conspiracraft.audio.BlockSFX;
-import org.conspiracraft.audio.Source;
+import org.conspiracraft.audio.*;
 import org.conspiracraft.blocks.types.BlockType;
 import org.conspiracraft.blocks.types.BlockTypes;
 import org.conspiracraft.entities.CracksEntity;
@@ -32,6 +30,7 @@ public class HandManager {
     public static float tiltTarget = 0;
     public static long delayStart = 0;
     public static int delay = 0;
+    public static float tiltSpeedOverride = 0.f;
 
     public static boolean lmbDown = false, mmbDown = false, rmbDown = false;
     public static void input() {
@@ -121,25 +120,34 @@ public class HandManager {
         return 1;
     }
 
+    public static final SFX[] swingSFXs = new SFX[]{Sounds.SWING, Sounds.SWING2, Sounds.SWING3};
     public static void tick() {
+        swingSource.setPos(player.pos.x(), player.pos.y()+player.eyeHeight, player.pos.z());
+        //swingSource.setVel(player.vel);
         Item selectedItem = player.inv.getSelectedItem(true);
         if (selectedItem != null) {
             selectedItem.tick();
         }
-        if (lmbDown || rmbDown) {
-            if (tiltTarget == 0) {
-                tiltTarget = 30;
+        if (tiltSpeedOverride == 0) {
+            if (lmbDown || rmbDown) {
+                if (tiltTarget == 0) {
+                    tiltTarget = 30;
+                }
+            } else {
+                tiltTarget = 0;
             }
-        } else {
-            tiltTarget = 0;
         }
         prevTilt = tilt;
         if (tiltTarget == 0 && Math.abs(tilt - tiltTarget) < 10f) {
             tilt = 0;
         } else {
             float tiltSpeed = ItemType.DEFAULT_USE_SPEED;
-            if (!(selectedItem == null || selectedItem.amount <= 0)) {
-                tiltSpeed = selectedItem.useSpeed();
+            if (tiltSpeedOverride != 0.f) {
+                tiltSpeed = tiltSpeedOverride;
+            } else {
+                if (!(selectedItem == null || selectedItem.amount <= 0)) {
+                    tiltSpeed = selectedItem.useSpeed();
+                }
             }
             if (tilt < tiltTarget) {
                 tilt = Math.min(tiltTarget, tilt+tiltSpeed);
@@ -148,14 +156,24 @@ public class HandManager {
             }
             if (tilt >= 30) {
                 tiltTarget = -30;
-                if (!GUI.inventoryOpen && !GUI.pauseMenuOpen) {HandManager.useHands(window);}
+                tiltSpeedOverride = 0;
+                if (!GUI.inventoryOpen && !GUI.pauseMenuOpen) {
+                    HandManager.useHands(window);
+                    swingSource.play(swingSFXs[(int)(Math.random()*swingSFXs.length)], true);
+                }
             } else if (tilt <= -30) {
                 tiltTarget = 30;
+                tiltSpeedOverride = 0;
             }
         }
     }
 
     public static float getTilt() {
         return Utils.getInterpolatedFloat(prevTilt, tilt);
+    }
+
+    public static Source swingSource;
+    public static void init() {
+        swingSource = new Source(new Vector3f(), 0.175f, 1.25f, 0.f, 0);
     }
 }

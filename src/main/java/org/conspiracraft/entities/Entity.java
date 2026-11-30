@@ -11,20 +11,15 @@ import org.conspiracraft.effects.Particle;
 import org.conspiracraft.graphics.textures.Textures;
 import org.conspiracraft.gui.GUI;
 import org.conspiracraft.physics.AABB;
-import org.conspiracraft.physics.PhysicsHelper;
 import org.conspiracraft.utils.Utils;
-import org.conspiracraft.world.World;
 import org.joml.*;
 
 import java.lang.Math;
 import java.nio.IntBuffer;
-import java.util.ArrayList;
-import java.util.List;
 
 import static org.conspiracraft.graphics.Renderer.*;
 import static org.conspiracraft.graphics.Renderer.warpOffset;
 import static org.conspiracraft.world.World.*;
-import static org.conspiracraft.world.World.size;
 
 public class Entity {
     public static int dataLength = 20; //excludes this int
@@ -93,9 +88,11 @@ public class Entity {
     public boolean tick() {
         return false;
     }
-    public void baseTick() {
+    public boolean baseTick() {
+        if (hp <= 0) {return true;}
         prevPos.set(pos);
         prevBobbing = bobbing;
+        return false;
     }
     public void baseTickEnd(Vector3f scale, Matrix4f newMatrix) {
         if (newMatrix.isFinite()) {matrix.set(newMatrix);}
@@ -103,6 +100,16 @@ public class Entity {
         dynamicSpeedOld = dynamicSpeed;
         dynamicSpeed = (float) Math.clamp((vel.length() - 0.1f) * 4, 0, 1);
     }
+
+    public int hp = 20;
+    public long prevHurt = 0;
+    public void hurt(int dmg, Vector3f knockback) {
+        prevHurt = Main.currentTick;
+        hp -= dmg;
+        vel.add(knockback);
+        hurtFX();
+    }
+    public void hurtFX() {}
 
     public void stepFx(Random rand, int blockOn) {
         BlockSFX stepSFX = BlockTypes.blockTypes[blockOn >> 16].blockProperties.blockSFX;
@@ -146,5 +153,8 @@ public class Entity {
             interpolatedMatrix.translate(0, 0.5f, 0).scale((float) (aabb.xMax - aabb.xMin), (float) (aabb.yMax - aabb.yMin), (float) (aabb.zMax - aabb.zMin));
             drawCube(interpolatedMatrix, new Vector4f(0.95f, 0.95f, 0.95f, 1.f));
         }
+    }
+    public Vector4f getColor() {
+        return Main.currentTick-prevHurt < 8 ? new Vector4f(2.f, 0.5f, 0.5f, 1.f) : new Vector4f(1.f);
     }
 }

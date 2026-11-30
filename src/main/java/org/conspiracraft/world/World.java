@@ -790,4 +790,22 @@ public class World {
             if (effects.get(i).tick()) {effects.remove(i--);}
         }
     }
+
+    public static List<Entity> getEntities(Vector3d pos, float range) {
+        List<Entity> nearbyEntities = new ArrayList<>();
+        for (int i = 0; i < entities.size(); i++) {
+            Entity entity = entities.get(i);
+            if (entity.pos.distanceSquared(pos) <= range) {
+                nearbyEntities.add(entity);
+            }
+        }
+        for (int i = 0; i < entitiesComplex.size(); i++) {
+            Entity entity = entitiesComplex.get(i);
+            if (entity.pos.distanceSquared(pos) <= range) {
+                nearbyEntities.add(entity);
+            }
+        }
+        nearbyEntities.sort(Comparator.comparingDouble(entity -> pos.distanceSquared(entity.pos)));
+        return nearbyEntities;
+    }
 }

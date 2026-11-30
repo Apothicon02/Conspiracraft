@@ -1,14 +1,17 @@
 package org.conspiracraft.items.types;
 
+import org.conspiracraft.Main;
 import org.conspiracraft.blocks.BlockTag;
 import org.conspiracraft.blocks.Recipes;
+import org.conspiracraft.entities.Entity;
 import org.conspiracraft.items.DurableItem;
 import org.conspiracraft.items.Item;
 import org.conspiracraft.items.ItemUseResult;
 import org.conspiracraft.physics.DDAResult;
 import org.conspiracraft.player.HandManager;
 import org.conspiracraft.world.World;
-import org.joml.Vector2i;
+
+import java.util.List;
 
 import static org.conspiracraft.player.HandManager.lmbDown;
 import static org.conspiracraft.player.HandManager.rmbDown;
@@ -20,17 +23,26 @@ public class HatchetItemType extends ToolItemType {
     @Override
     public ItemUseResult use(DDAResult dda, Item item) {
         if (lmbDown && item instanceof DurableItem durableItem) {
-            int block = World.getBlock(dda.hit.x(), dda.hit.y(), dda.hit.z());
-            boolean rightTool = false;
-            for (BlockTag tag : uses) {
-                if (tag.tagged.contains(block >> 16)) {
-                    rightTool = true;
-                    break;
+            List<Entity> entities = World.getEntities(Main.player.pos, 8.f);
+            if (!entities.isEmpty()) {
+                Entity entity = entities.getFirst();
+                entity.hurt(7, Main.player.camera.getForward().mul(1.5f));
+                item = durableItem.damage(1);
+                HandManager.tiltSpeedOverride=6;
+                return new ItemUseResult(1, item, 1.f);
+            } else {
+                int block = World.getBlock(dda.hit.x(), dda.hit.y(), dda.hit.z());
+                boolean rightTool = false;
+                for (BlockTag tag : uses) {
+                    if (tag.tagged.contains(block >> 16)) {
+                        rightTool = true;
+                        break;
+                    }
                 }
+                int delay = HandManager.mine(rightTool ? strength : 24);
+                if (rightTool && delay > 1) {item = durableItem.damage(1);}
+                return new ItemUseResult(delay, item, 1.f);
             }
-            int delay = HandManager.mine(rightTool ? strength : 24);
-            if (rightTool && delay > 1) {item = durableItem.damage(1);}
-            return new ItemUseResult(delay, item, 1.f);
         } else if (rmbDown && item instanceof DurableItem durableItem) {
             int block = World.getBlock(dda.hit.x(), dda.hit.y(), dda.hit.z());
             Integer result = Recipes.strippingRecipes.get(block >> 16);

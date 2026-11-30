@@ -8,9 +8,8 @@ import org.conspiracraft.audio.Source;
 import org.conspiracraft.entities.EntityTypes;
 import org.conspiracraft.graphics.Renderer;
 import org.conspiracraft.graphics.textures.Textures;
+import org.conspiracraft.items.types.GrappleItemType;
 import org.conspiracraft.items.types.ItemTypes;
-import org.conspiracraft.player.HandManager;
-import org.conspiracraft.player.InputHandler;
 import org.conspiracraft.player.Player;
 import org.conspiracraft.utils.Utils;
 import org.conspiracraft.world.World;
@@ -36,6 +35,8 @@ public class GrappleItem extends DurableItem implements Cloneable {
     public Item load(IntBuffer data) {
         return ((GrappleItem)new GrappleItem().type(ItemTypes.itemTypeMap.get(data.get())).moveTo(new Vector3f(data.get()/1000f, data.get()/1000f, data.get()/1000f)).rot(data.get()/1000f).hover(data.get()/1000f, data.get()>0).amount(data.get()).timeSpawned(data.get())).durability(data.get());
     }
+    @Override
+    public GrappleItemType type() {return (GrappleItemType) type;}
 
     @Override
     public void drawHeld(Matrix4f handMatrix) {

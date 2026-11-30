@@ -95,6 +95,7 @@ public class Player {
     public void create() throws IOException {
         inputHandler.init();
         inv.init();
+        HandManager.init();
         healthMenu = new HealthMenu();
         healthMenu.setName("Health").hideName().setParent(inv.menu).aboveParent().setPos(-3, -2).setCentered(false, false).disableBackground().hideSlots().init();
         GUI.menus.add(healthMenu);
@@ -233,8 +234,8 @@ public class Player {
             }
         } else if (currentTick-tickDied > 150) {
             movementTick();
-            HandManager.tick();
             movementTickFinish();
+            HandManager.tick();
         }
         if (breath > 0) {
             breath--;
@@ -536,7 +537,7 @@ public class Player {
         Vector3f up = new Vector3f();
         cam.positiveZ(forward).negate();
         cam.positiveY(up);
-        AudioController.setListenerData(new Vector3f((float) pos.x(), (float) (pos.y() + eyeHeight), (float) pos.z()), new Vector3f(vel), new float[]{forward.x(), forward.y(), forward.z(), up.x(), up.y(), up.z()});
+        AudioController.setListenerData(new Vector3f((float) pos.x(), (float) (pos.y() + eyeHeight), (float) pos.z()), new Vector3f(0), new float[]{forward.x(), forward.y(), forward.z(), up.x(), up.y(), up.z()});
     }
 
     public boolean safe(Vector3d pos) {

@@ -22,7 +22,7 @@ public class AnimalEntity extends Entity {
     public final static Vector3f up = new Vector3f(0, 1, 0);
     @Override
     public boolean tick() {
-        baseTick();
+        if (baseTick()) {return true;}
         Vector3f scale = new Vector3f();
         matrix.getScale(scale);
         AABB footAABB = new AABB(aabb.xMin, aabb.xMax, aabb.yMin - 0.075f, aabb.yMin, aabb.zMin, aabb.zMax);

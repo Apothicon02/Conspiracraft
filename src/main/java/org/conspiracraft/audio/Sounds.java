@@ -47,6 +47,12 @@ public class Sounds {
     public static SFX FROG_CROAK2 = AudioController.loadSound("generic/sound/frog_croak2.wav");
     public static SFX FROG_CROAK3 = AudioController.loadSound("generic/sound/frog_croak3.wav");
     public static SFX FROG_CROAK4 = AudioController.loadSound("generic/sound/frog_croak4.wav");
+    public static SFX ZOMBIE_MOAN = AudioController.loadSound("generic/sound/zombie_moan1.wav");
+    public static SFX ZOMBIE_MOAN2 = AudioController.loadSound("generic/sound/zombie_moan2.wav");
+    public static SFX ZOMBIE_MOAN3 = AudioController.loadSound("generic/sound/zombie_moan3.wav");
+    public static SFX SWING = AudioController.loadSound("generic/sound/swing1.wav");
+    public static SFX SWING2 = AudioController.loadSound("generic/sound/swing2.wav");
+    public static SFX SWING3 = AudioController.loadSound("generic/sound/swing3.wav");
     public static SFX BITE = AudioController.loadSound("generic/sound/bite1.wav");
     public static SFX BITE2 = AudioController.loadSound("generic/sound/bite2.wav");
     public static SFX BITE3 = AudioController.loadSound("generic/sound/bite3.wav");

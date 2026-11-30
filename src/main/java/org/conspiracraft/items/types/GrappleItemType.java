@@ -15,20 +15,16 @@ import org.joml.Vector3f;
 
 import static org.conspiracraft.player.HandManager.lmbDown;
 
-public class GrappleItemType extends ItemType {
+public class GrappleItemType extends DurableItemType {
     public int strength;
-    public int maxDurability;
     public GrappleItemType(String name, int strength, int maxDurability) {
-        super(name);
+        super(name, maxDurability);
         this.strength = strength;
-        this.maxDurability = maxDurability;
     }
     @Override
     public Item createItem() {
         return new GrappleItem().durability(maxDurability).type(this);
     }
-    @Override
-    public int maxDurability() {return maxDurability;}
     @Override
     public ItemUseResult use(DDAResult dda, Item item) {
         if (item instanceof GrappleItem grappleItem) {
