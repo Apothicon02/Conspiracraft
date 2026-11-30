@@ -42,12 +42,12 @@ import static org.conspiracraft.world.LightHelper.maxSunlightLevel;
 public class World {
     public static final int seed = 67;
     public static final int seaLevel = 63;
-    public static final int size = 6144;
+    public static final int size = 2048;
     public static final long sizeL = size;
     public static final int halfSize = size/2;
     public static final int quarterSize = size/4;
     public static final int eigthSize = size/8;
-    public static final int height = 640;
+    public static final int height = 1024;
     public static final int halfHeight = height/2;
     public static final long heightL = height;
     public static final byte chunkSize = 16;
@@ -68,7 +68,7 @@ public class World {
     public static final int quarterHeightRegions = heightRegions/2;
 //    public static final int sizeLods = size >>lodBits;
 //    public static final int heightLods = height >>lodBits;
-    public static boolean generating = true;
+    public static boolean generating = false;
     public static WorldType worldType = WorldTypes.EARTH;
     public static final ObjectOpenHashSet<Item> items = new ObjectOpenHashSet<>();
     public static final Int2ObjectOpenHashMap<BlockEntity> blockEntities = new Int2ObjectOpenHashMap<>();
@@ -300,17 +300,7 @@ public class World {
                 Utils.unmap(data);
                 in.close();
             }
-        } else {
-            worldType.generate();
         }
-        generating = false;
-//        try (MemoryStack stack = MemoryStack.create(10000).push()) {
-//            for (Region region : regions.values()) {
-//                try (MemoryStack regionStack = stack.push()) {
-//                    region.updateMesh(regionStack);
-//                }
-//            }
-//        }
         System.out.println("Took "+(System.currentTimeMillis()-start)+"ms to load world.");
     }
     public static final short[] oldHeightmap = new short[1];
@@ -495,6 +485,10 @@ public class World {
             updateNeighbors(x, y, z);
         }
     }
+    public static final int wgThreads = 7;
+    public static ExecutorService wgPool = null;
+    public static boolean wgResetPending = false;
+    public static final Future<?>[] wgFutures = new Future[wgThreads];
     public static Collection<Region> getAllRegions() {return regions.values();}
     public static Region getRegion(long cRP) {
         return regions.get(cRP);

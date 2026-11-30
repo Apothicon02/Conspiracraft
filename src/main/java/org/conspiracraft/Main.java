@@ -19,11 +19,13 @@ import java.nio.file.*;
 import java.util.ArrayList;
 import java.util.Enumeration;
 import java.util.List;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.jar.JarEntry;
 import java.util.jar.JarFile;
 
 import static org.conspiracraft.Settings.*;
+import static org.conspiracraft.world.World.wgPool;
 
 public class Main {
     public static String mainFolder = System.getenv("APPDATA")+"/Conspiracraft/";
@@ -117,6 +119,8 @@ public class Main {
                 prevCheck = System.nanoTime();
             }
         }
+        wgPool.shutdown();
+        wgPool.awaitTermination(Long.MAX_VALUE, TimeUnit.NANOSECONDS);
         Window.graphics.cleanup();
     }
 

@@ -5,7 +5,7 @@
 # Getting Started
 - Do not run the jar directly. 
 - Open a cmd prompt in the folder of the jar. 
-- Paste this without the quotes: "java -Xmx2000m -Xss1000m -Xms20000m --enable-native-access=ALL-UNNAMED -jar Conspiracraft-0.9-SNAPSHOT-standalone.jar"
+- Paste this without the quotes: "java -Xms1g -Xmx5g -Xss50m --enable-native-access=ALL-UNNAMED -jar Conspiracraft-0.9-SNAPSHOT-standalone.jar"
 - Hit enter. 
 - Wait a minute for the world to generate. 
 

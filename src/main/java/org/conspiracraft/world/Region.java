@@ -240,8 +240,8 @@ public class Region {
     private final FloatArrayList verts = new FloatArrayList();
     private final IntArrayList indices = new IntArrayList();
     public void updateMesh(MemoryStack stack) throws IOException {
-        if (rXI > 16 || rZI > 16) {return;}
         //long start = System.nanoTime();
+        if (!neighborsGenerated) {return;}
         int prevIndicesAmt = indices.size();
         int prevFluidIndicesAmt = fluidIndices.size();
         fluidVerts.clear();
