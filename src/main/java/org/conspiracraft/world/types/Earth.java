@@ -441,7 +441,7 @@ public class Earth extends WorldType {
                 base += hills;
                 double continentalTerraceOffset = (detailNoise*Math.max(0.5f, plainsNoise)*2)+278;
                 double prevBase = base;
-                base += Utils.mix(0, Math.max(0, getTerrace((Math.clamp((geographicNoise+0.7f)*0.589, 0, 1)*170)+continentalTerraceOffset, Math.max(2, 180*Math.max(Math.pow(Math.max(-geographicNoise, 0.f), 10), 0.2f*((1-ridgesNoise)-0.5f))))-continentalTerraceOffset-30), Math.clamp((continents-0.125f)*(16+Math.max(0, 200*plainsNoise)), 0, 1));
+                base += Utils.mix(0, Math.max(0, getTerrace((Math.clamp((geographicNoise+0.25f)*0.8f, 0, 1)*170)+continentalTerraceOffset, Math.max(2, 180*Math.max(Math.pow(Math.max(-geographicNoise, 0.f), 10), 0.2f*((1-ridgesNoise)-0.5f))))-continentalTerraceOffset-30), Math.clamp((continents-0.125f)*(16+Math.max(0, 200*plainsNoise)), 0, 1));
                 base = Math.max(base, (getTerraceSmall(base+detailNoise)-detailNoise)*Math.clamp(base*0.125f, 0, 1));
                 double continentalTerrace = base-prevBase;
                 double dunes = Utils.mix(((4 + (45 * dunesNoise)) * desertness)+108, 0, oceans);
